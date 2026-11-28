@@ -1,0 +1,76 @@
+name: Docker (GHCR)
+
+# Build on push to main + on v* tags (and push to GHCR); on pull_request,
+# build only (no push) to validate the multi-arch image.
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+
+# A tag build and its PR build can't clobber each other.
+concurrency:
+  group: docker-${{ github.event_name == 'push' && github.ref || github.head_ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  docker:
+    name: Build & push multi-arch
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      # buildx + buildkit (container driver) is required for multi-platform
+      # builds and for the GitHub Actions build cache.
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+        with:
+          driver: docker-container
+
+      # Authenticate to GHCR using the default GITHUB_TOKEN (needs
+      # permissions.packages:write, set above). No secret required.
+      - name: Log in to GHCR
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # Compute the tag set:
+      #   latest  -> only on the default branch (main)
+      #   sha-<shortsha>
+      #   <semver tag> (e.g. v1.2.3) when pushed from a tag
+      - name: Docker metadata
+        id: meta
+        uses: docker/metadata-action@v6
+        with:
+          images: ghcr.io/${{ github.repository }}
+          tags: |
+            # "latest" on branch pushes (main); a sha-<sha> always; the semver
+            # (v-prefixed) tag name when pushing from a tag.
+            type=raw,value=latest,enable=${{ github.ref_type == 'branch' }}
+            type=sha,prefix=sha-
+            type=ref,event=tag
+
+      - name: Build and push
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: ./Dockerfile
+          # PRs build only (no push); push on main / tags.
+          push: ${{ github.event_name != 'pull_request' }}
+          # Multi-arch: native amd64 + emulated arm64. On PRs we build only
+          # amd64 (native, fast) to validate without waiting on QEMU.
+          platforms: ${{ github.event_name == 'pull_request' && 'linux/amd64' || 'linux/amd64,linux/arm64' }}
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          # GitHub Actions build cache (works with the docker-container driver).
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+          # Keep the build log tidy.
+          progress: ${{ github.event_name == 'pull_request' && 'quiet' || 'normal' }}
