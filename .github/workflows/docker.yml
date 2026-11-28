@@ -5,7 +5,7 @@ name: Docker (GHCR)
 on:
   push:
     branches: [main]
-    tags: ['v*']
+    tags: ["*"]
   pull_request:
 
 # A tag build and its PR build can't clobber each other.
