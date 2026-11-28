@@ -17,7 +17,7 @@ COPY package.json package-lock.json ./
 RUN npm ci --no-audit --no-fund
 # Compile.
 COPY src ./src
-COPY public/index.html public/index.html
+COPY public ./public
 RUN npm run build
 
 # --- 3. production ---------------------------------------------------------
