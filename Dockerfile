@@ -34,6 +34,8 @@ RUN npm ci --omit=dev --no-audit --no-fund \
 COPY --from=build /app/dist ./dist
 COPY --from=build /app/public ./public
 COPY examples ./examples
+# Bundled default mail templates (used unless MAIL_TEMPLATE_DIR is overridden).
+COPY templates ./templates
 
 # Run as the unprivileged `node` user shipped in the official image (uid 1000).
 USER node

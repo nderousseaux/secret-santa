@@ -55,9 +55,12 @@ périmé).
   **détecte de façon fiable l’absence de solution** (pas de boucle infinie).
 - **Résultats masqués** par défaut (pour ne pas spoiler l’organisateur s’il
   participe), révélés au clic, avec possibilité de relancer le tirage.
-- **Envoi e-mail individuel** (minimal, en français, HTML + texte brut),
-  compte rendu par personne et **relance uniquement des échecs**.
-- **Mode `MAIL_DRY_RUN`** : n’envoie rien, journalise seulement.
+- **Envoi e-mail individuel** (minimal, en français, `multipart/alternative`
+  HTML + texte brut), **contenu défini par des templates Jinja/Nunjucks**
+  personnalisables, compte rendu par personne et **relance uniquement des
+  échecs**.
+- **Mode `MAIL_DRY_RUN`** : n’envoie rien, journalise seulement (et valide le
+  rendu des templates au passage).
 - **Sécurité** : anti-relais (le client ne renvoie jamais les attributions),
   anti-CSRF, en-têtes de durcissement, limite de débit, honeypot, mot de passe
   optionnel, cookies `HttpOnly`/`SameSite`.
@@ -109,6 +112,7 @@ obligatoire manque ou est invalide.
 | `MAIL_FROM_ADDRESS` | — | Adresse expéditeur (enveloppe + en-tête). |
 | `MAIL_REPLY_TO` | *(vide)* | `Reply-To` (recommandé si l’adresse expéditeur est générique). |
 | `MAIL_DRY_RUN` | `false` | `true` = ne se connecte pas à SMTP, journalise seulement. |
+| `MAIL_TEMPLATE_DIR` | *(défaut embarqué)* | Dossier des templates de mail (voir « Personnaliser le mail »). |
 
 ### Tester sans envoyer de mails
 
@@ -149,6 +153,102 @@ double, une exclusion qui référence un e-mail inconnu.
 
 ---
 
+## Personnaliser le mail
+
+Le contenu des mails n’est **pas** écrit en dur dans le code : il vient de
+**templates Jinja** (syntaxe `{{ variable }}`, `{% if %}`, filtres, rendu via
+[Nunjucks](https://mozilla.github.io/nunjucks/), compatible Jinja2). Un
+template par défaut sobre, en français, est embarqué dans l’image — l’app
+fonctionne sans rien monter. Tu peux en fournir un autre.
+
+### Structure du dossier
+
+Un template est un **dossier** contenant jusqu’à trois fichiers :
+
+```
+templates/default/
+├── subject.txt.j2    # sujet (une seule ligne, sans retour à la ligne)
+├── body.txt.j2       # version texte brut
+└── body.html.j2      # version HTML (facultatif)
+```
+
+Le mail est envoyé en `multipart/alternative` (texte **et** HTML) quand
+`body.html.j2` est présent ; s’il est absent, seul le texte est envoyé.
+
+### Variables disponibles
+
+Seules ces cinq variables sont exposées au template. **Un mail ne contient
+jamais la liste des participants ni d’autres attributions** : uniquement le
+tirage de son destinataire.
+
+| Variable | Contenu |
+|---|---|
+| `event_name` | nom du Secret Santa |
+| `budget` | budget/tarif saisi |
+| `giver_name` | nom du destinataire du mail |
+| `receiver_name` | nom de la personne à qui il doit offrir |
+| `repo_url` | valeur de `REPO_URL` (facultatif à utiliser) |
+
+### Exemple minimal d’un template personnalisé
+
+`my-template/body.txt.j2` (le plus simple possible) :
+
+```jinja
+Bonjour {{ giver_name }},
+Tu offres un cadeau à {{ receiver_name }}. Budget : {{ budget }}.
+```
+
+`my-template/subject.txt.j2` :
+
+```jinja
+Ton tirage Secret Santa « {{ event_name }} »
+```
+
+Un `my-template/body.html.j2` est facultatif (si absent, pas de version HTML).
+Pour un HTML compatible clients mail : mise en page par tableaux, styles
+inline, largeur ~600 px, aucune image ni police externe.
+
+### Activer son propre template
+
+Laisse `MAIL_TEMPLATE_DIR` vide (ou pointant vers le défaut) pour l’image. Pour
+utiliser le tien, monte le dossier **en lecture seule** dans le conteneur et
+change la variable :
+
+```yaml
+# docker-compose.yml (production) — décommenter :
+    volumes:
+      - ./my-template:/app/custom-template:ro
+```
+
+```env
+# .env
+MAIL_TEMPLATE_DIR=/app/custom-template
+```
+
+Le conteneur reste `read_only: true` ; le volume est monté `:ro`.
+
+### Validation et sécurité des templates
+
+- **Au démarrage**, chaque template est chargé, compilé et rendu une fois avec
+  des données factices. Une erreur (fichier manquant, syntaxe Jinja invalide,
+  variable inconnue) **empêche l’app de démarrer**, avec un message indiquant le
+  fichier et la ligne.
+- **Mode strict** : une variable inconnue est une **erreur**, pas une chaîne
+  vide.
+- Le **sujet** est nettoyé avant d’être un en-tête : tout retour à la ligne est
+  supprimé (anti-injection d’en-tête) et sa longueur est bornée.
+- **Autoescape** activé pour le HTML (un nom contenant `<script>` est échappé),
+  désactivé pour texte/sujet (pas d’HTML, on ne veut pas d’`&amp;`).
+- **Pas de `include`/`extends`/`import`** : un template doit rester autonome,
+  seul le dossier `MAIL_TEMPLATE_DIR` est lu ; aucun accès au système de
+  fichiers, aux imports ni à du code arbitraire depuis un template.
+- Le template ne vient que de **l’opérateur** de l’instance : **aucune saisie
+  web** ne peut fournir ou modifier un template.
+- En `MAIL_DRY_RUN`, le rendu des templates est validé pour chaque destinataire
+  (sans afficher le contenu rendu dans les logs).
+
+---
+
 ## Algorithme de tirage
 
 Chaque participant donne à exactement un autre et reçoit d’exactement un autre
@@ -181,6 +281,13 @@ courants.
   liste des attributions — seulement un `drawId` et, pour la relance, un
   sous-ensemble d’adresses qui doivent appartenir au tirage. La page ne peut
   donc pas servir de relais de spam arbitraire.
+- **Templates de mail durcis** : le contenu des mails vient de templates
+  Jinja/Nunjucks fournis par l’opérateur (pas par le formulaire), chargés et
+  compilés **au démarrage** avec rendu de validation ; mode strict sur les
+  variables (une variable inconnue = l’app refuse de démarrer), autoescape HTML,
+  pas de `include`/`extends`/`import`, sujet nettoyé (CR/LF supprimés, longueur
+  bornée) pour bloquer l’injection d’en-tête. Seul le tirage du destinataire est
+  exposé au template — jamais la liste des participants.
 - **Aucun stockage durable** : un redémarrage fait tout disparaître.
 - **Ne pas logger les attributions** : les journaux ne contiennent que des
   événements techniques (et, en dry-run, l’adresse du destinataire, pas le
@@ -278,6 +385,11 @@ docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d --build
 - **Anti-relais** : le corps des mails est construit uniquement à partir du
   tirage stocké côté serveur ; le client ne fournit que `drawId` (+ sous-ensemble
   d’adresses validées) — jamais les attributions.
+- **Templates de mail** : le contenu n’est pas codé mais vient de templates
+  Jinja/Nunjucks (`MAIL_TEMPLATE_DIR`), embarqués par défaut et validés au
+  démarrage (compilation + rendu factice, mode strict, anti-`include`,
+  autoescape HTML, sujet nettoyé). Le template est lisible uniquement par
+  l’opérateur, jamais modifiable depuis le web.
 - **Port compose** : host = container = `$PORT` (pour que `ports` et `env_file`
   restent cohérents quel que soit le port choisi).
 

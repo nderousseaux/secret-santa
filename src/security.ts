@@ -6,16 +6,6 @@
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import type { AppConfig } from './config.js';
 
-/** Escape a string for safe interpolation into an HTML context. */
-export function escapeHtml(s: string): string {
-  return s
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;');
-}
-
 /**
  * Strip CR/LF from a string that will be placed in a mail *header* (subject,
  * display name, From). Prevents header injection. Collapses other control

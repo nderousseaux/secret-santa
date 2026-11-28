@@ -40,6 +40,16 @@ services:
     mem_limit: 256m
     cpus: "0.5"
 
+    # --- Custom mail template (optionnel) ----------------------------------
+    # To send mails from your own templates instead of the bundled default,
+    # prepare a folder with subject.txt.j2 + body.txt.j2 (+ body.html.j2) and
+    # mount it read-only, then point MAIL_TEMPLATE_DIR at it in .env.
+    # The container stays read_only: true — the volume is mounted :ro.
+    #
+    # volumes:
+    #   - ./my-template:/app/custom-template:ro
+    # et dans .env : MAIL_TEMPLATE_DIR=/app/custom-template
+
     # --- Healthcheck -------------------------------------------------------
     # $$PORT is expanded by the container's shell (from env_file), so it works
     # for any PORT, not just 3000.

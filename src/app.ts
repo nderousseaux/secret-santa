@@ -20,6 +20,7 @@ import {
   sendMany,
   type MailMessage,
 } from './mail.js';
+import { resolveTemplateDir, loadMailTemplates } from './templates.js';
 import { NoSolutionError, defaultRng, draw, isValid } from './draw.js';
 import { buildIndexExclusions, normEmail } from './model.js';
 import {
@@ -54,6 +55,12 @@ export async function buildApp(
   cfg: AppConfig,
   opts: { logLevel?: string } = {},
 ): Promise<FastifyInstance> {
+  // Load + validate the mail templates FIRST: a missing file, invalid syntax,
+  // unknown variable, or forbidden include/extends makes the app refuse to
+  // start (TemplateStartupError names the file and line). The path is resolved
+  // once; nothing else is read from the template directory.
+  const templates = loadMailTemplates(resolveTemplateDir(cfg.MAIL_TEMPLATE_DIR));
+
   // In-memory stores (no durable storage anywhere).
   const drawStore = new TtlStore<StoredDraw>(cfg.DRAW_TTL_MINUTES * 60_000);
   const sessionStore = new TtlStore<boolean>(cfg.DRAW_TTL_MINUTES * 60_000);
@@ -344,7 +351,7 @@ export async function buildApp(
     // Bounded concurrency + per-send timeouts. The per-recipient log lines only
     // carry the recipient's own address and a short status — never the draw
     // content or mail body. In dry-run this is the expected "mail simulé pour…".
-    const outcomes = await sendMany(toSend, transport, cfg, (msg) => app.log.info(msg));
+    const outcomes = await sendMany(toSend, transport, cfg, templates, (msg) => app.log.info(msg));
     for (const o of outcomes) if (o.ok) stored.sentOk.add(o.toEmail);
     const okCount = outcomes.filter((o) => o.ok).length;
     app.log.info({ ok: okCount, failed: toSend.length - okCount }, 'send done');

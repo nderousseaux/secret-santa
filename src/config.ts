@@ -54,6 +54,9 @@ const EnvSchema = z.object({
   MAIL_FROM_ADDRESS: z.email(),
   MAIL_REPLY_TO: z.string().default(''),
   MAIL_DRY_RUN: boolSchema.default(false),
+  // Directory holding the mail templates (subject/body.txt/.html.j2). Empty =
+  // the default bundled in the image. Validated (loaded + rendered) at startup.
+  MAIL_TEMPLATE_DIR: z.string().default(''),
 })
   .superRefine((env, ctx) => {
     if (env.ACCESS_PASSWORD && env.ACCESS_PASSWORD.length < 6) {
