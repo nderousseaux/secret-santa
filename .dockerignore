@@ -1,0 +1,20 @@
+# Keep the build context lean: only source + lockfile + examples are needed.
+node_modules/
+dist/
+.git/
+.gitignore
+.github/
+.env
+.env.*
+*.log
+coverage/
+.idea/
+.vscode/
+.DS_Store
+README.md
+docker-compose*.yml
+tsconfig.json
+eslint.config.js
+vitest.config.ts
+LICENSE
+test/
