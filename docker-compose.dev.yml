@@ -1,0 +1,57 @@
+# ===========================================================================
+# Secret Santa — local development compose.
+#
+# Builds the image from the local Dockerfile and runs it in dry-run mode so no
+# real mail is ever sent while you develop. Override the production file:
+#
+#   docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d --build
+#
+# or, on its own:
+#
+#   docker compose -f docker-compose.dev.yml up -d --build
+#
+# NOTE: this builds locally — it does not push to GHCR. Use it to iterate.
+# ===========================================================================
+
+services:
+  santa:
+    # Build from the local context instead of pulling the GHCR image.
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: naderoux/secret-santa:dev
+    restart: unless-stopped
+
+    env_file: .env
+    environment:
+      # Never send real mail in dev.
+      - MAIL_DRY_RUN=true
+      - PUBLIC_URL=${PUBLIC_URL:-http://localhost:3000}
+      - TRUST_PROXY=${TRUST_PROXY:-false}
+
+    ports:
+      - "${PORT:-3000}:${PORT:-3000}"
+
+    # Same hardening as production, so dev reflects prod behaviour.
+    read_only: true
+    tmpfs:
+      - /tmp:mode=1777
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - wget -qO- "http://127.0.0.1:$$PORT/health" >/dev/null 2>&1 || exit 1
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"

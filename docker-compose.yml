@@ -1,0 +1,80 @@
+# ===========================================================================
+# Secret Santa — production compose file (runnable as-is with a valid .env).
+#
+#   cp .env.example .env   # then edit
+#   docker compose up -d
+#
+# The container is hardened: read-only root FS + tmpfs, all capabilities
+# dropped, no-new-privileges, a non-root image user, resource caps, bounded
+# logging, and a healthcheck.
+# ===========================================================================
+
+services:
+  santa:
+    image: ghcr.io/naderoux/secret-santa:latest
+    # image: ghcr.io/naderoux/secret-santa:<sha>   # pin to a build if you prefer
+    restart: unless-stopped
+
+    env_file: .env
+    environment:
+      # Public origin must match what the browser sees (your domain).
+      - PUBLIC_URL=${PUBLIC_URL:-http://localhost:3000}
+      - TRUST_PROXY=${TRUST_PROXY:-false}
+
+    # The app listens on $PORT (from .env); we publish the same port on the
+    # host. Change PORT in .env to serve on a different port.
+    ports:
+      - "${PORT:-3000}:${PORT:-3000}"
+
+    # --- Hardening ---------------------------------------------------------
+    read_only: true
+    tmpfs:
+      - /tmp:mode=1777
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    # No privileged mounts, no network extras.
+    network_mode: bridge
+    # A modest, reasonable resource ceiling (tune to your host).
+    mem_limit: 256m
+    cpus: "0.5"
+
+    # --- Healthcheck -------------------------------------------------------
+    # $$PORT is expanded by the container's shell (from env_file), so it works
+    # for any PORT, not just 3000.
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - wget -qO- "http://127.0.0.1:$$PORT/health" >/dev/null 2>&1 || exit 1
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+    # --- Log rotation (Docker json-file driver) ---------------------------
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+    # --- Reverse proxy (Traefik) example -----------------------------------
+    # If you put the app behind Traefik with automatic TLS (Let's Encrypt),
+    # you usually do NOT publish the port publicly; instead enable this and
+    # set TRUST_PROXY=true. The container then only talks to Traefik on the
+    # docker network.
+    #
+    # labels:
+    #   - "traefik.enable=true"
+    #   - "traefik.docker.network=santa_net"
+    #   - "traefik.http.routers.santa.rule=Host(`santa.example.com`)"
+    #   - "traefik.http.routers.santa.entrypoints=websecure"
+    #   - "traefik.http.routers.santa.tls.certresolver=letsencrypt"
+    #   - "traefik.http.services.santa.loadbalancer.server.port=3000"
+
+# If using Traefik, give both containers a shared network:
+#
+#   networks:
+#     santa_net:
+#       external: false
