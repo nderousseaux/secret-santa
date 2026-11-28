@@ -11,8 +11,8 @@
 
 services:
   santa:
-    image: ghcr.io/naderoux/secret-santa:latest
-    # image: ghcr.io/naderoux/secret-santa:<sha>   # pin to a build if you prefer
+    image: ghcr.io/nderousseaux/secret-santa:latest
+    # image: ghcr.io/nderousseaux/secret-santa:<sha>   # pin to a build if you prefer
     restart: unless-stopped
 
     env_file: .env

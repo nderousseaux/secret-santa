@@ -19,7 +19,7 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
-    image: naderoux/secret-santa:dev
+    image: nderousseaux/secret-santa:dev
     restart: unless-stopped
 
     env_file: .env

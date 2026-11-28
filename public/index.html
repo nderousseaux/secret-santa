@@ -1,14 +1,17 @@
 <!doctype html>
 <html lang="fr">
+
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light dark">
   <title>Secret Santa</title>
   <meta name="description" content="Tirez un Secret Santa équitable et envoyez les résultats par e-mail.">
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E🎅%3C/text%3E%3C/svg%3E">
+  <link rel="icon"
+    href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E🎅%3C/text%3E%3C/svg%3E">
   <link rel="stylesheet" href="/static/styles.css">
 </head>
+
 <body>
   <div class="page">
     <!-- Login (only shown when ACCESS_PASSWORD is set) -->
@@ -62,11 +65,14 @@
             <div class="section-head">
               <div>
                 <h2 id="part-h" class="section-title">Participants</h2>
-                <p class="muted">3 minimum. Pour chacun, cochez les personnes à qui il <strong>ne doit pas</strong> offrir.</p>
+                <p class="muted">3 minimum. Pour chacun, cochez les personnes à qui il <strong>ne doit pas</strong>
+                  offrir.</p>
               </div>
               <div class="section-actions">
-                <button id="import-btn" type="button" class="btn btn-ghost" title="Importer depuis un CSV">Importer CSV</button>
-                <a id="example-link" href="/examples/exemple.csv" class="btn btn-ghost" download="exemple.csv">Télécharger l’exemple</a>
+                <button id="import-btn" type="button" class="btn btn-ghost" title="Importer depuis un CSV">Importer
+                  CSV</button>
+                <a id="example-link" href="/examples/exemple.csv" class="btn btn-ghost"
+                  download="exemple.csv">Télécharger l’exemple</a>
                 <button id="add-btn" type="button" class="btn btn-primary">+ Ajouter</button>
               </div>
             </div>
@@ -112,17 +118,20 @@
             <li>Coche, pour chaque personne, celles auxquelles elle ne doit pas offrir.</li>
             <li>Lance le tirage, puis envoie les résultats par e-mail.</li>
           </ol>
-          <p class="muted small">Personne ne peut s’offrir un cadeau à elle-même. L’A↔B (échange) est autorisé sauf exclusion explicite.</p>
-          <p class="muted small" id="dry-run-note" hidden>🧪 Mode <strong>dry-run</strong> actif&nbsp;: les e-mails ne sont pas envoyés, seulement journalisés.</p>
+          <p class="muted small">Personne ne peut s’offrir un cadeau à elle-même. L’A↔B (échange) est autorisé sauf
+            exclusion explicite.</p>
+          <p class="muted small" id="dry-run-note" hidden>🧪 Mode <strong>dry-run</strong> actif&nbsp;: les e-mails ne
+            sont pas envoyés, seulement journalisés.</p>
         </aside>
       </div>
     </section>
   </div>
 
   <footer class="footer">
-    <p>fait par <span class="footer-name">naderoux</span> — <a id="git-link" href="{{REPO_URL}}">le git</a></p>
+    <p>fait par <span class="footer-name">nderousseaux</span> — <a id="git-link" href="{{REPO_URL}}">le git</a></p>
   </footer>
 
   <script src="/static/app.js" type="module"></script>
 </body>
+
 </html>
