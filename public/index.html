@@ -90,20 +90,21 @@
             <div id="pre-actions" class="stack">
               <div class="stack">
                 <button id="draw-btn" type="button" class="btn btn-primary btn-lg" disabled>Lancer le tirage</button>
+                <p id="draw-reason" class="hint draw-reason" hidden aria-live="polite"></p>
                 <p id="draw-error" class="error" role="alert"></p>
               </div>
-              <p id="dirty-note" class="hint hidden">
-                Le formulaire a changé après le tirage : le résultat n’est plus valide. Relance le tirage.
-              </p>
             </div>
 
             <div id="post-actions" class="stack hidden">
-              <p class="success">✅ Tirage réussi&nbsp;!</p>
+              <p id="draw-success" class="success" hidden>✅ Tirage réussi&nbsp;!</p>
               <div class="row">
                 <button id="results-btn" type="button" class="btn" disabled>Voir les résultats</button>
                 <button id="send-btn" type="button" class="btn btn-primary" disabled>Envoyer les résultats</button>
               </div>
               <button id="redo-btn" type="button" class="btn btn-ghost">↻ Refaire le tirage</button>
+              <p id="dirty-note" class="hint hidden">
+                Le formulaire a changé après le tirage : le résultat n’est plus valide. Relance le tirage.
+              </p>
               <p id="send-error" class="error" role="alert"></p>
               <div id="results-box" class="results-box hidden"></div>
               <div id="report-box" class="report-box hidden"></div>
@@ -128,7 +129,7 @@
   </div>
 
   <footer class="footer">
-    <p>fait par <span class="footer-name">nderousseaux</span> — <a id="git-link" href="{{REPO_URL}}">le git</a></p>
+    <p>fait par <a id="git-link" href="{{REPO_URL}}" rel="noopener">nderousseaux</a></p>
   </footer>
 
   <script src="/static/app.js" type="module"></script>

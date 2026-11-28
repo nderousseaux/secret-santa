@@ -109,9 +109,13 @@ function addPerson(prefill = {}) {
   const person = document.createElement('div');
   person.className = 'person';
   person.setAttribute('role', 'listitem');
+  person.dataset.rowid = uid; // stable across reorders / removals
   person.innerHTML = `
-    <div class="person-fields">
+    <div class="person-head">
       <span class="person-index" aria-hidden="true"></span>
+      <button type="button" class="remove-btn" aria-label="Retirer ce participant">✕</button>
+    </div>
+    <div class="person-fields">
       <div class="field">
         <label class="sr-only" for="n-${uid}">Nom du participant</label>
         <input class="p-name" id="n-${uid}" type="text" placeholder="Nom" maxlength="80">
@@ -120,7 +124,6 @@ function addPerson(prefill = {}) {
         <label class="sr-only" for="e-${uid}">E-mail du participant</label>
         <input class="p-email" id="e-${uid}" type="email" placeholder="email@exemple.com" maxlength="254">
       </div>
-      <button type="button" class="remove-btn" aria-label="Retirer ce participant">✕</button>
     </div>
     <div class="exclusions" role="group"></div>
   `;
@@ -136,7 +139,7 @@ function addPerson(prefill = {}) {
 
   rows.appendChild(person);
   renumber();
-  renderPills();
+  renderPills(currentExclusions());
   updateValidation();
 }
 
@@ -147,30 +150,36 @@ function renumber() {
   });
 }
 
-function renderPills() {
+function renderPills(activeExclusions) {
   const rows = $$('#participants .person');
   // Each person sees pills for every other participant, labelled by name (or
-  // email if no name yet). Toggling updates the exclusion set.
-  rows.forEach((row, i) => {
+  // email if no name yet). Toggling updates the exclusion set. Because every
+  // form change re-renders the pills, the active set is passed back in so a
+  // freshly-clicked pill keeps its highlighted state (instead of resetting).
+  const active = activeExclusions || new Map();
+  rows.forEach((row) => {
     const box = row.querySelector('.exclusions');
     box.innerHTML = '';
     if (rows.length < 2) {
       box.innerHTML = '<span class="pill empty">ajoute d’autres participants…</span>';
       return;
     }
-    rows.forEach((other, j) => {
-      if (i === j) return;
+    rows.forEach((other) => {
+      if (other === row) return;
       const otherName = other.querySelector('.p-name').value.trim();
       const otherEmail = normEmail(other.querySelector('.p-email').value);
       if (!otherEmail) return; // can't exclude someone without an email yet
       const label = otherName || otherEmail;
+      const key = row.dataset.rowid + ':' + other.dataset.rowid; // stable key
 
       const pill = document.createElement('button');
       pill.type = 'button';
       pill.className = 'pill';
       pill.textContent = label;
       pill.dataset.email = otherEmail;
-      pill.setAttribute('aria-pressed', 'false');
+      pill.dataset.key = key;
+      const pressed = active.has(key);
+      pill.setAttribute('aria-pressed', pressed ? 'true' : 'false');
       pill.setAttribute('aria-label', `Exclure ${label} (ne pas offrir à ${label})`);
       pill.addEventListener('click', () => {
         const on = pill.getAttribute('aria-pressed') === 'true';
@@ -180,6 +189,14 @@ function renderPills() {
       box.appendChild(pill);
     });
   });
+}
+
+// Snapshot of currently-pressed pills, keyed by stable row/target ids, taken
+// before a re-render wipes the DOM.
+function currentExclusions() {
+  const map = new Map();
+  $$('#participants .pill[data-key][aria-pressed="true"]').forEach((p) => map.set(p.dataset.key, true));
+  return map;
 }
 
 // ---- validation / invalidation -----------------------------------------
@@ -213,10 +230,17 @@ function updateValidation() {
   // The "minimum" hint is only meaningful before a result is shown.
   minMsg.classList.toggle('hidden', state.drawId ? true : errors.length === 0);
 
-  // Draw / relaunch: enabled whenever the form is currently valid (so the user
-  // can always redo the draw).
+  // Draw / relaunch: enabled whenever the form is currently valid. When it's
+  // disabled, explain why instead of leaving the user guessing.
   drawBtn.disabled = errors.length > 0;
   drawBtn.textContent = state.drawId ? 'Relancer le tirage' : 'Lancer le tirage';
+  const reasonEl = $('#draw-reason');
+  if (errors.length > 0) {
+    reasonEl.textContent = errors[0];
+    reasonEl.hidden = false;
+  } else {
+    reasonEl.hidden = true;
+  }
 
   // Post-draw actions are only usable while the draw is still valid — i.e. the
   // form has not been modified since. Any edit disables them (see onFormChanged).
@@ -226,15 +250,17 @@ function updateValidation() {
   // "Refaire le tirage" works whenever the form is currently valid (a redo of a
   // stale draw after edits).
   $('#redo-btn').disabled = errors.length > 0;
+
+  // The dirty notice is only relevant after a draw, while the form is stale.
+  $('#dirty-note').classList.toggle('hidden', !(state.drawId && state.dirtyAfterDraw));
 }
 
 function onFormChanged() {
   renumber();
-  renderPills();
+  renderPills(currentExclusions()); // preserve highlighted exclusions across the re-render
   // Any edit after a draw invalidates it.
   if (state.drawId) state.dirtyAfterDraw = true;
   updateValidation();
-  $('#dirty-note').classList.toggle('hidden', !state.dirtyAfterDraw);
 }
 
 // ---- draw ---------------------------------------------------------------
@@ -268,6 +294,22 @@ function showResultUI() {
   hide($('#results-box'));
   hide($('#report-box'));
   $('#send-error').textContent = '';
+  flashSuccess();
+  // Critical: re-evaluate now that state.drawId is set (and the form is clean),
+  // so "Voir les résultats" / "Envoyer les résultats" stop being disabled.
+  updateValidation();
+}
+
+// Make the success line visibly re-appear (drops out, then pops back in) on
+// every (re)draw, so a redraw is obvious to the user.
+function flashSuccess() {
+  const el = $('#draw-success');
+  el.hidden = true;
+  el.classList.remove('pop');
+  requestAnimationFrame(() => {
+    el.hidden = false;
+    el.classList.add('pop');
+  });
 }
 
 // ---- results -------------------------------------------------------------
