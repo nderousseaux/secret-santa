@@ -30,6 +30,10 @@ export const DrawRequestSchema = z.object({
   participants: z.array(participantIn).min(1, 'participants required').max(500),
   // giver email -> array of excluded receiver emails
   exclusions: z.record(z.string(), z.array(z.string())).default({}),
+  // Optional global shape constraints (both off by default — existing clients
+  // keep working unchanged).
+  noTwoCycles: z.boolean().default(false),
+  hamiltonian: z.boolean().default(false),
   // Honeypot: must be present-and-empty for a human.
   [HONEYPOT_FIELD]: z.string().default(''),
 });

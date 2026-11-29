@@ -167,3 +167,80 @@ describe('draw algorithm', () => {
     expect(a).toEqual(b);
   });
 });
+
+/** Does the assignment contain any reciprocal A<->B pair (a 2-cycle)? */
+function hasTwoCycle(assignment: number[]): boolean {
+  return assignment.some((_, i) => assignment[assignment[i]] === i);
+}
+
+/** Length of the single cycle that node `start` belongs to (a derangement is a
+ *  union of disjoint cycles; a Hamiltonian draw has exactly one, of length n). */
+function cycleLengthFrom(assignment: number[], start: number): number {
+  const seen = new Set<number>();
+  let cur = start;
+  let len = 0;
+  do {
+    seen.add(cur);
+    cur = assignment[cur];
+    len++;
+  } while (cur !== start);
+  return len;
+}
+
+describe('global shape constraints', () => {
+  it('noTwoCycles: no reciprocal A<->B pair appears', () => {
+    const n = 5;
+    const excluded = emptyExclusions(n);
+    for (let t = 0; t < 200; t++) {
+      const { assignment } = draw(n, excluded, lcg(500 + t), { noTwoCycles: true });
+      assertValid(assignment, n, excluded);
+      expect(hasTwoCycle(assignment), `draw ${t} has a 2-cycle`).toBe(false);
+    }
+  });
+
+  it('noTwoCycles: 2 people have no solution (their only derangement is a swap)', () => {
+    // 2 people can only give to each other -> a forced 2-cycle.
+    const n = 2;
+    expect(() => draw(n, emptyExclusions(n), lcg(1), { noTwoCycles: true }))
+      .toThrowError(NoSolutionError);
+  });
+
+  it('hamiltonian: the whole draw is a single cycle visiting everyone', () => {
+    const n = 5;
+    const excluded = emptyExclusions(n);
+    for (let t = 0; t < 200; t++) {
+      const { assignment } = draw(n, excluded, lcg(700 + t), { hamiltonian: true });
+      assertValid(assignment, n, excluded);
+      expect(cycleLengthFrom(assignment, 0), `draw ${t} is not one cycle`).toBe(n);
+    }
+  });
+
+  it('hamiltonian: respects exclusions while forcing a single cycle', () => {
+    // kid=4 can only give to jerry=1 (excludes everyone else). The single
+    // cycle must still route through this forced edge.
+    const n = 5;
+    const excluded = emptyExclusions(n);
+    excluded[4].add(2);
+    excluded[4].add(3);
+    excluded[4].add(0);
+    for (let t = 0; t < 100; t++) {
+      const { assignment } = draw(n, excluded, lcg(900 + t), { hamiltonian: true });
+      assertValid(assignment, n, excluded);
+      expect(assignment[4]).toBe(1);
+      expect(cycleLengthFrom(assignment, 0)).toBe(n);
+    }
+  });
+
+  it('hamiltonian: reports no solution when a single cycle is impossible', () => {
+    const n = 4;
+    const excluded = emptyExclusions(n);
+    // Force 0->1 and 1->0 (each excludes everyone but the other), leaving a
+    // forced 2-cycle — a single 4-cycle cannot exist.
+    excluded[0].add(2);
+    excluded[0].add(3);
+    excluded[1].add(2);
+    excluded[1].add(3);
+    expect(() => draw(n, excluded, lcg(2), { hamiltonian: true }))
+      .toThrowError(NoSolutionError);
+  });
+});

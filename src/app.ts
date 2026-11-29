@@ -253,20 +253,30 @@ export async function buildApp(
       built.input.participants,
       built.input.exclusions,
     );
+    // Global shape constraints. Forcing a single (Hamiltonian) cycle already
+    // forbids 2-cycles, so noTwoCycles is implied.
+    const noTwoCycles = data.noTwoCycles || data.hamiltonian;
+    const drawOpts = { noTwoCycles, hamiltonian: data.hamiltonian };
 
     let assignment: number[];
     try {
-      const result = draw(n, indexExclusions, defaultRng());
+      const result = draw(n, indexExclusions, defaultRng(), drawOpts);
       // Defensive: the result must satisfy every invariant before we store it.
-      if (!isValid(result.assignment, n, indexExclusions)) {
+      if (!isValid(result.assignment, n, indexExclusions, drawOpts)) {
         throw new Error('draw invariant violated');
       }
       assignment = result.assignment;
     } catch (e) {
       if (e instanceof NoSolutionError) {
+        const shape = data.hamiltonian
+          ? ' ou le cycle complet demandé'
+          : noTwoCycles
+            ? ' ou l’interdiction des cycles courts'
+            : '';
         return reply.code(409).send({
           error:
-            'Aucun tirage n’est possible avec ces exclusions : au moins une personne est bloquée. Assouplissez quelques exclusions.',
+            'Aucun tirage n’est possible avec ces exclusions' + shape +
+            ' : au moins une personne est bloquée. Assouplissez quelques exclusions.',
         });
       }
       if (e instanceof RangeError) {

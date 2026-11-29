@@ -275,6 +275,8 @@ async function onDraw() {
         event: { name, budget },
         participants,
         exclusions,
+        noTwoCycles: $('#no-two-cycles').checked,
+        hamiltonian: $('#hamiltonian').checked,
         // honeypot: always empty for a human
         website: '',
       },
@@ -467,6 +469,15 @@ function escape(s) {
 function wire() {
   $('#event-name').addEventListener('input', onFormChanged);
   $('#budget').addEventListener('input', onFormChanged);
+
+  // Forcing a Hamiltonian cycle already forbids short cycles, so reflect that:
+  // turning it on also switches on "Interdire les cycles courts".
+  $('#hamiltonian').addEventListener('change', (e) => {
+    if (e.target.checked) $('#no-two-cycles').checked = true;
+    onFormChanged();
+  });
+  $('#no-two-cycles').addEventListener('change', onFormChanged);
+
   $('#add-btn').addEventListener('click', () => addPerson());
   $('#draw-btn').addEventListener('click', onDraw);
   $('#import-btn').addEventListener('click', onImportClick);

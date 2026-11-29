@@ -34,6 +34,56 @@ export interface DrawResult {
   assignment: number[];
 }
 
+/**
+ * Optional global shape constraints on the assignment (beyond exclusions,
+ * which are per-edge). Both default to off. `hamiltonian` (a single cycle that
+ * visits everyone) inherently has no 2-cycles, so callers usually enable
+ * `noTwoCycles` whenever `hamiltonian` is set.
+ */
+export interface DrawOptions {
+  /** Forbid any 2-cycle: never allow A→B when B→A (a reciprocal exchange). */
+  noTwoCycles?: boolean;
+  /** Require the whole assignment to be one single n-cycle. */
+  hamiltonian?: boolean;
+}
+
+/**
+ * Build the predicate that a finished assignment must satisfy. A no-op
+ * (always true) when neither constraint is requested, so the default path is
+ * unchanged. Checked in both the randomized phase and the backtracking leaf so
+ * existence is proved under the constraints, not just by accident.
+ */
+function buildConstraint(
+  n: number,
+  opts: DrawOptions,
+): (a: ReadonlyArray<number>) => boolean {
+  const { noTwoCycles, hamiltonian } = opts;
+  if (!noTwoCycles && !hamiltonian) return () => true;
+
+  return (assignment) => {
+    if (noTwoCycles) {
+      // A 2-cycle is exactly i→j and j→i, i.e. assignment[assignment[i]] === i.
+      for (let i = 0; i < n; i++) {
+        if (assignment[assignment[i]] === i) return false;
+      }
+    }
+    if (hamiltonian) {
+      // Follow the cycle from node 0: it must return to 0 after visiting all n.
+      if (n < 2) return false;
+      const seen = new Array<boolean>(n).fill(false);
+      let cur = 0;
+      let len = 0;
+      do {
+        seen[cur] = true;
+        cur = assignment[cur];
+        len++;
+      } while (cur !== 0 && !seen[cur]);
+      return cur === 0 && len === n;
+    }
+    return true;
+  };
+}
+
 export class NoSolutionError extends Error {
   constructor() {
     super('No valid draw exists given the exclusions.');
@@ -46,7 +96,8 @@ export class NoSolutionError extends Error {
  * `excluded[i]` is the set of receiver indices that giver `i` may not give to.
  * Self-gifting is implicitly excluded (index i is never in the valid set).
  *
- * @throws NoSolutionError if no derangement satisfies the exclusions.
+ * @throws NoSolutionError if no derangement satisfies the exclusions (and any
+ *   requested shape constraints).
  * @throws RangeError if a participant has zero valid receivers (a clearer
  *   signal than a generic no-solution).
  */
@@ -54,6 +105,7 @@ export function draw(
   n: number,
   excluded: ReadonlySet<number>[],
   rng: Rng = defaultRng(),
+  opts: DrawOptions = {},
 ): DrawResult {
   if (n < 2) throw new RangeError('need at least 2 participants');
 
@@ -73,19 +125,24 @@ export function draw(
     allowed.push(set);
   }
 
+  // Global shape constraint (2-cycle / single-cycle), or a no-op.
+  const ok = buildConstraint(n, opts);
+
   // Fast path: a random derangement often works. Try a bounded number of
   // randomized full-matchings first.
   const RAND_ATTEMPTS = 50;
   for (let attempt = 0; attempt < RAND_ATTEMPTS; attempt++) {
     const sol = randomizedMatch(n, allowed, rng);
-    if (sol) return { assignment: sol };
+    if (sol && ok(sol)) return { assignment: sol };
   }
 
   // Slow path: exhaustive backtracking. This both finds a solution if one
   // exists AND proves none exists. With a realistic exclusion graph this is
-  // rare; the bound below guards against pathological inputs.
+  // rare; the bound below guards against pathological inputs. The global
+  // constraint is checked at the leaf so the search proves (non-)existence
+  // under it.
   const deadline = Date.now() + 5000; // 5s guard
-  const sol = backtrack(n, allowed, deadline);
+  const sol = backtrack(n, allowed, deadline, ok);
   if (!sol) throw new NoSolutionError();
   return { assignment: sol };
 }
@@ -142,13 +199,14 @@ function backtrack(
   n: number,
   allowed: Readonly<ReadonlyArray<number>[]>,
   deadline: number,
+  ok: (a: number[]) => boolean,
 ): number[] | null {
   const receiverTaken = new Array<boolean>(n).fill(false);
   const assignment = new Array<number>(n).fill(-1);
 
   function solve(giver: number): boolean {
     if (Date.now() > deadline) throw new BudgetExceeded();
-    if (giver === n) return true;
+    if (giver === n) return ok(assignment); // global constraint (2-cycle / cycle)
     for (const r of allowed[giver]) {
       if (receiverTaken[r]) continue;
       receiverTaken[r] = true;
@@ -182,6 +240,7 @@ export function isValid(
   assignment: ReadonlyArray<number>,
   n: number,
   excluded: ReadonlySet<number>[],
+  opts: DrawOptions = {},
 ): boolean {
   if (assignment.length !== n) return false;
   const seen = new Set<number>();
@@ -193,5 +252,6 @@ export function isValid(
     if (seen.has(r)) return false; // each receiver exactly once
     seen.add(r);
   }
-  return true;
+  // Global shape constraints (2-cycle / single-cycle), if requested.
+  return buildConstraint(n, opts)(assignment);
 }

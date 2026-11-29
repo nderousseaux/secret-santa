@@ -85,6 +85,35 @@
             <p id="min-msg" class="hint">Ajoute au moins 3 participants pour lancer le tirage.</p>
           </section>
 
+          <!-- 3b. Global constraints -->
+          <section class="card" aria-labelledby="cons-h">
+            <h2 id="cons-h" class="section-title">Contraintes</h2>
+            <div class="toggles">
+              <div class="toggle">
+                <label for="no-two-cycles" class="switch">
+                  <input id="no-two-cycles" type="checkbox">
+                  <span class="slider" aria-hidden="true"></span>
+                  <span>Interdire les cycles courts</span>
+                </label>
+                <button type="button" class="help" aria-label="Explique : Interdire les cycles courts"
+                  title="Un cycle court est un échange réciproque : A offre à B et B offre à A. L’activer interdit ce cas pour toute le groupe.">
+                  ?
+                </button>
+              </div>
+              <div class="toggle">
+                <label for="hamiltonian" class="switch">
+                  <input id="hamiltonian" type="checkbox">
+                  <span class="slider" aria-hidden="true"></span>
+                  <span>Forcer un cycle hamiltonien</span>
+                </label>
+                <button type="button" class="help" aria-label="Explique : Forcer un cycle hamiltonien"
+                  title="Le tirage forme une seule boucle qui passe par tout le monde : A→B, B→C, …, dernier→A, sans aucun cycle plus court.">
+                  ?
+                </button>
+              </div>
+            </div>
+          </section>
+
           <!-- 4. Actions -->
           <section class="card actions-card" aria-live="polite">
             <div id="pre-actions" class="stack">
